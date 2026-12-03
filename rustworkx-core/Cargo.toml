@@ -11,6 +11,9 @@ authors.workspace = true
 repository.workspace = true
 license.workspace = true
 
+[features]
+serde = ["petgraph/serde-1"]
+
 [dependencies]
 foldhash.workspace = true
 fixedbitset.workspace = true
