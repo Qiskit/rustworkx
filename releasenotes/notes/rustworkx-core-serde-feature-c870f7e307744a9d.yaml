@@ -1,0 +1,7 @@
+---
+features:
+  - |
+    Added a ``serde`` feature to ``rustworkx-core``, which forwards to ``petgraph``'s own
+    ``serde-1`` feature. Previously, a downstream crate that wanted ``serde`` support on a
+    ``petgraph`` type obtained through ``rustworkx-core`` had no way to enable it without adding a
+    direct dependency on ``petgraph`` itself.
