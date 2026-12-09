@@ -1,0 +1,9 @@
+---
+fixes:
+  - |
+    Fixed a bug in :func:`~rustworkx.barabasi_albert_graph` where the nodes of
+    the starting graph were picked too often. New nodes now connect to existing
+    nodes with a probability that matches their degree, as expected.
+    Because of this, the graph you get for a given ``seed`` is different from
+    previous releases. See
+    `#1716 <https://github.com/Qiskit/rustworkx/issues/1716>`__ for more details.

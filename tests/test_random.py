@@ -459,6 +459,14 @@ class TestBarabasiAlbertGraph(unittest.TestCase):
         self.assertEqual(graph.num_nodes(), 500)
         self.assertEqual(graph.num_edges(), (50 * 450) + 449)
 
+    def test_barabasi_albert_graph_degree_proportional_attachment(self):
+        graphs = [
+            rustworkx.barabasi_albert_graph(4, 2, seed, rustworkx.generators.path_graph(2))
+            for seed in range(2000)
+        ]
+        hits = sum(2 in graph.neighbors(3) for graph in graphs)
+        self.assertAlmostEqual(hits / len(graphs), 2 / 3, delta=0.05)
+
     def test_invalid_barabasi_albert_graph_args(self):
         with self.assertRaises(ValueError):
             rustworkx.barabasi_albert_graph(5, 400)
