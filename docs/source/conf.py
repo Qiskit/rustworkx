@@ -14,8 +14,10 @@
 # rustworkx documentation build configuration file
 #
 
-import sys, os
+import os
 import subprocess
+import tomllib
+from pathlib import Path
 
 # General configuration:
 
@@ -23,10 +25,11 @@ project = 'rustworkx'
 copyright = '2021, rustworkx Contributors'
 docs_url_prefix = ""
 
+with (Path(__file__).resolve().parents[2] / "pyproject.toml").open("rb") as project_file:
+    release = tomllib.load(project_file)["project"]["version"]
+
 # The short X.Y version.
-version = '0.17'
-# The full version, including alpha/beta/rc tags.
-release = '0.17.1'
+version = ".".join(release.split(".")[:2])
 
 extensions = ['sphinx.ext.autodoc',
               'sphinx.ext.autosummary',
@@ -61,7 +64,7 @@ master_doc = 'index'
 autosummary_generate = True
 autosummary_generate_overwrite = False
 autoclass_content = 'both'
-autodoc_typehints = 'none' # disabled until https://github.com/Qiskit/qiskit_sphinx_theme/issues/21 is fixed
+autodoc_typehints = 'signature'
 
 # Intersphinx configuration
 intersphinx_mapping = {
@@ -158,17 +161,6 @@ def _get_version_label(current_version):
     else:
         return "Development"
 
-def avoid_duplicate_in_dispatch(app, obj, bound_method):
-    if hasattr(obj, 'dispatch') and hasattr(obj, 'register') and obj.dispatch.__module__ == 'functools':
-        # TODO: disable this trick once https://github.com/Qiskit/qiskit_sphinx_theme/issues/21 is fixed
-        # Basically, to avoid signatures being duplicated, we want to disable the singledispatch function
-        # from Sphinx's autodoc. But if we unregister the function, our jupyter notebook executions
-        # will fail. Hence we just trick the check in sphinx/util/inspect/is_singledispatch_function
-        # that checks for obj.dispatch.__module__ == 'functools'. This should be harmless as
-        # that property is only used on __repr__ and not to dispatch the function itself
-        obj.dispatch.__module__ = "rustworkx"
-
 
 def setup(app):
     app.connect('config-inited', _get_versions)
-    app.connect('autodoc-before-process-signature', avoid_duplicate_in_dispatch)
