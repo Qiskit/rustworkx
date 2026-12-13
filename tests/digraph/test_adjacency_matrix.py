@@ -503,6 +503,12 @@ class TestDiGraphBiadjacencyMatrix(unittest.TestCase):
         with self.assertRaises(ValueError):
             rustworkx.digraph_biadjacency_matrix(graph, [0], [1])
 
+    def test_biadjacency_matrix_oversized_index(self):
+        graph = rustworkx.PyDiGraph()
+        graph.add_nodes_from(range(2))
+        with self.assertRaises((ValueError, OverflowError)):
+            rustworkx.biadjacency_matrix(graph, [0], [2**32 + 1])
+
     def test_biadjacency_matrix_duplicate_node_order(self):
         graph = rustworkx.PyDiGraph()
         graph.add_nodes_from(range(3))

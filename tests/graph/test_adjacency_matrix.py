@@ -422,6 +422,11 @@ class TestGraphBiadjacencyMatrix(unittest.TestCase):
         self.assertEqual(3, graph.num_nodes())
         self.assertEqual([], graph.weighted_edge_list())
 
+    def test_from_biadjacency_matrix_oversized_shape(self):
+        matrix = sp.coo_array((2**62, 1))
+        with self.assertRaises(OverflowError):
+            rustworkx.PyGraph.from_biadjacency_matrix(matrix)
+
     def test_biadjacency_matrix(self):
         graph = rustworkx.PyGraph()
         graph.add_nodes_from(range(5))
@@ -490,6 +495,13 @@ class TestGraphBiadjacencyMatrix(unittest.TestCase):
         graph.add_node(0)
         with self.assertRaises(ValueError):
             rustworkx.graph_biadjacency_matrix(graph, [0], [1])
+
+    def test_biadjacency_matrix_oversized_index(self):
+        graph = rustworkx.PyGraph()
+        graph.add_nodes_from(range(2))
+        # Truncating this index to 32 bits would make it look like node 0.
+        with self.assertRaises((ValueError, OverflowError)):
+            rustworkx.biadjacency_matrix(graph, [2**32], [1])
 
     def test_biadjacency_matrix_duplicate_node_order(self):
         graph = rustworkx.PyGraph()

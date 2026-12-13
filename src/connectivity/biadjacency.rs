@@ -14,11 +14,11 @@ use crate::{StablePyGraph, digraph, graph, weight_callable};
 use hashbrown::hash_map::Entry;
 use hashbrown::{HashMap, HashSet};
 use numpy::IntoPyArray;
-use petgraph::graph::NodeIndex;
+use petgraph::graph::{DefaultIx, NodeIndex};
 use petgraph::visit::{EdgeRef, IntoEdgeReferences};
 use petgraph::{Directed, EdgeType, Undirected, algo};
 use pyo3::IntoPyObjectExt;
-use pyo3::exceptions::{PyImportError, PyTypeError, PyValueError};
+use pyo3::exceptions::{PyImportError, PyOverflowError, PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyModule};
 
@@ -85,7 +85,8 @@ fn validate_biadjacency_node_order<Ty: EdgeType>(
     }
 
     for node in row_order.iter().chain(column_order.iter()) {
-        if !graph.contains_node(NodeIndex::new(*node)) {
+        // NodeIndex::new narrows usize to petgraph's index type.
+        if *node >= DefaultIx::MAX as usize || !graph.contains_node(NodeIndex::new(*node)) {
             return Err(PyValueError::new_err(format!(
                 "Node index {node} is not present in the graph"
             )));
@@ -283,9 +284,19 @@ fn stable_graph_from_biadjacency_matrix<Ty: EdgeType>(
     matrix: &Bound<'_, PyAny>,
 ) -> PyResult<StablePyGraph<Ty>> {
     let (row_count, column_count, rows, columns, data) = scipy_sparse_to_coo_data(py, matrix)?;
-    let mut out_graph = StablePyGraph::<Ty>::with_capacity(row_count + column_count, data.len());
+    // Even an empty sparse array can specify more nodes than the graph supports.
+    let node_count = row_count
+        .checked_add(column_count)
+        .filter(|&count| count <= DefaultIx::MAX as usize)
+        .ok_or_else(|| PyOverflowError::new_err("Biadjacency matrix requires too many nodes"))?;
+    if data.len() > DefaultIx::MAX as usize {
+        return Err(PyOverflowError::new_err(
+            "Biadjacency matrix requires too many edges",
+        ));
+    }
+    let mut out_graph = StablePyGraph::<Ty>::with_capacity(node_count, data.len());
 
-    for node in 0..(row_count + column_count) {
+    for node in 0..node_count {
         out_graph.add_node(node.into_py_any(py)?);
     }
 
