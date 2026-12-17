@@ -25,10 +25,10 @@ jobs:
       - name: Build and test sdist
         run: |
           set -e
+          python -m venv tests/test_sdist
+          source tests/test_sdist/bin/activate
+          pip install dist/rustworkx*tar.gz --group test
           pushd tests
-          python -m venv test_sdist
-          source test_sdist/bin/activate
-          pip install ../dist/rustworkx*tar.gz --group test
           stestr run
           popd
       - uses: actions/upload-artifact@v7
