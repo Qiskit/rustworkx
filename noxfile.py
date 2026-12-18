@@ -30,11 +30,10 @@ def test(session):
 
 @nox.session(python=["3"], reuse_venv=False, default=False)
 def sdisttest(session):
+    session.install(*deps, "build")
     with tempfile.TemporaryDirectory() as tmpdir:
-        session.install("maturin>=1.9.0,<2.0", "build")
         session.run("python", "-m", "build", "--sdist", "--outdir", tmpdir)
         sdist = next(Path(tmpdir).glob("rustworkx-*.tar.gz"))
-        session.install(*deps)
         session.install(f"{sdist}[all]", "-c", "constraints.txt")
     session.chdir("tests")
     session.run("stestr", "run", *session.posargs)
