@@ -32,11 +32,17 @@ jobs:
         with:
           components: rustfmt, clippy
       - name: Test Build
-        run: cargo build
+        run: cargo build --locked
+      - name: Build Fuzzer
+        run: cargo build --locked --manifest-path rustworkx-core/fuzz/Cargo.toml
       - name: Rust Format
-        run: cargo fmt --all -- --check
+        run: |
+          cargo fmt --all -- --check
+          cargo fmt --manifest-path rustworkx-core/fuzz/Cargo.toml -- --check
       - name: Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: |
+          cargo clippy --locked --workspace --all-targets -- -D warnings
+          cargo clippy --locked --manifest-path rustworkx-core/fuzz/Cargo.toml --all-targets -- -D warnings
       - name: Ruff Codestyle Format
         run: ruff format --check --diff rustworkx tests
       - name: Python Lint
@@ -44,9 +50,9 @@ jobs:
       - name: Check stray release notes
         run: python tools/find_stray_release_notes.py
       - name: rustworkx-core Rust Tests
-        run: cargo test --workspace
+        run: cargo test --locked --workspace
       - name: rustworkx-core Docs
-        run: cargo doc -p rustworkx-core
+        run: cargo doc --locked -p rustworkx-core
         env:
           RUSTDOCFLAGS: '-D warnings'
       - uses: actions/upload-artifact@v7
@@ -115,7 +121,11 @@ jobs:
         run: sudo apt-get install -y graphviz libgvplugin-neato-layout8
         if: runner.os == 'Linux'
       - name: 'Run tests'
+        if: matrix.msrv != 'MSRV'
         run: nox -e test
+      - name: 'Run sdist tests'
+        if: matrix.msrv == 'MSRV'
+        run: nox -e sdisttest
   tests_stubs:
     if: github.repository_owner == 'Qiskit'
     needs: [tests]

@@ -1,3 +1,6 @@
+from pathlib import Path
+import tempfile
+
 import nox
 
 nox.options.reuse_existing_virtualenvs = True
@@ -24,6 +27,17 @@ def base_test(session):
 @nox.session(python=["3"])
 def test(session):
     base_test(session)
+
+@nox.session(python=["3"], reuse_venv=False, default=False)
+def sdisttest(session):
+    with tempfile.TemporaryDirectory() as tmpdir:
+        session.install("maturin>=1.9.0,<2.0", "build")
+        session.run("python", "-m", "build", "--sdist", "--outdir", tmpdir)
+        sdist = next(Path(tmpdir).glob("rustworkx-*.tar.gz"))
+        session.install(*deps)
+        session.install(f"{sdist}[all]", "-c", "constraints.txt")
+    session.chdir("tests")
+    session.run("stestr", "run", *session.posargs)
 
 @nox.session(python=["3.10", "3.11", "3.12", "3.13"])
 def test_with_version(session):
