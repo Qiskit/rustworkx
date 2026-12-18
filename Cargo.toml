@@ -13,7 +13,9 @@ license.workspace = true
 [workspace]
 members = [
     "rustworkx-core",
-    "rustworkx-core/fuzz"
+]
+exclude = [
+    "rustworkx-core/fuzz",
 ]
 
 [workspace.package]

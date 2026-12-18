@@ -25,6 +25,19 @@ def base_test(session):
 def test(session):
     base_test(session)
 
+@nox.session(python=["3"], reuse_venv=False, default=False)
+def sdisttest(session):
+    import pathlib
+    import tempfile
+
+    session.install(*deps, "build")
+    with tempfile.TemporaryDirectory() as tmpdir:
+        session.run("python", "-m", "build", "--sdist", "--outdir", tmpdir)
+        sdist = next(pathlib.Path(tmpdir).glob("rustworkx-*.tar.gz"))
+        session.install(f"{sdist}[all]", "-c", "constraints.txt")
+    session.chdir("tests")
+    session.run("stestr", "run", *session.posargs)
+
 @nox.session(python=["3.10", "3.11", "3.12", "3.13"])
 def test_with_version(session):
     base_test(session)
