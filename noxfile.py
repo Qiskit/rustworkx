@@ -1,6 +1,3 @@
-from pathlib import Path
-import tempfile
-
 import nox
 
 nox.options.reuse_existing_virtualenvs = True
@@ -30,10 +27,13 @@ def test(session):
 
 @nox.session(python=["3"], reuse_venv=False, default=False)
 def sdisttest(session):
+    import pathlib
+    import tempfile
+
     session.install(*deps, "build")
     with tempfile.TemporaryDirectory() as tmpdir:
         session.run("python", "-m", "build", "--sdist", "--outdir", tmpdir)
-        sdist = next(Path(tmpdir).glob("rustworkx-*.tar.gz"))
+        sdist = next(pathlib.Path(tmpdir).glob("rustworkx-*.tar.gz"))
         session.install(f"{sdist}[all]", "-c", "constraints.txt")
     session.chdir("tests")
     session.run("stestr", "run", *session.posargs)
