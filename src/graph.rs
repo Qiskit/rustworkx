@@ -1605,8 +1605,10 @@ impl PyGraph {
     /// :class:`~rustworkx.PyGraph` object from an input biadjacency matrix.
     /// For an input matrix with shape ``(m, n)``, the first ``m`` nodes are
     /// generated from the rows and the next ``n`` nodes are generated from the
-    /// columns. Each stored sparse matrix entry creates an edge between row
-    /// node ``i`` and column node ``m + j``.
+    /// columns. Each stored entry after conversion to COO format (via
+    /// ``tocoo()``) creates an edge between row node ``i`` and column node
+    /// ``m + j`` (note that some sparse formats, such as ``DIA``, may discard
+    /// explicit zeros during conversion to COO).
     ///
     /// :param matrix: The input SciPy sparse biadjacency matrix or sparse
     ///     array to create a new :class:`~rustworkx.PyGraph` object from.

@@ -835,7 +835,7 @@ pub fn digraph_biadjacency_matrix<'py>(
     format: &str,
     parallel_edge: &str,
 ) -> PyResult<Bound<'py, PyAny>> {
-    biadjacency::digraph_to_biadjacency_matrix(
+    biadjacency::to_biadjacency_matrix(
         py,
         &graph.graph,
         biadjacency::BiadjacencyMatrixOptions {
@@ -1000,7 +1000,7 @@ pub fn graph_biadjacency_matrix<'py>(
     format: &str,
     parallel_edge: &str,
 ) -> PyResult<Bound<'py, PyAny>> {
-    biadjacency::graph_to_biadjacency_matrix(
+    biadjacency::to_biadjacency_matrix(
         py,
         &graph.graph,
         biadjacency::BiadjacencyMatrixOptions {

@@ -11,14 +11,16 @@
 // under the License.
 
 use crate::{StablePyGraph, digraph, graph, weight_callable};
+use hashbrown::HashMap;
 use hashbrown::hash_map::Entry;
-use hashbrown::{HashMap, HashSet};
-use numpy::IntoPyArray;
+use numpy::{IntoPyArray, PyReadonlyArray1};
 use petgraph::graph::{DefaultIx, NodeIndex};
 use petgraph::visit::{EdgeRef, IntoEdgeReferences};
 use petgraph::{Directed, EdgeType, Undirected, algo};
 use pyo3::IntoPyObjectExt;
-use pyo3::exceptions::{PyImportError, PyOverflowError, PyTypeError, PyValueError};
+use pyo3::exceptions::{
+    PyImportError, PyModuleNotFoundError, PyOverflowError, PyTypeError, PyValueError,
+};
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyModule};
 
@@ -26,7 +28,13 @@ const SCIPY_REQUIRED_ERROR: &str =
     "scipy is required for biadjacency matrix conversion. Install scipy to use this function.";
 
 type ParallelEdgeFn = fn(f64, f64, usize) -> f64;
-type SparseMatrixData = (usize, usize, Vec<usize>, Vec<usize>, Vec<f64>);
+type SparseMatrixData<'py> = (
+    usize,
+    usize,
+    PyReadonlyArray1<'py, i64>,
+    PyReadonlyArray1<'py, i64>,
+    PyReadonlyArray1<'py, f64>,
+);
 
 pub(super) struct BiadjacencyMatrixOptions<'a> {
     pub(super) row_order: Vec<usize>,
@@ -38,8 +46,13 @@ pub(super) struct BiadjacencyMatrixOptions<'a> {
 }
 
 fn scipy_sparse_module<'py>(py: Python<'py>) -> PyResult<Bound<'py, PyModule>> {
-    py.import("scipy.sparse")
-        .map_err(|_| PyImportError::new_err(SCIPY_REQUIRED_ERROR))
+    py.import("scipy.sparse").map_err(|err| {
+        if err.is_instance_of::<PyModuleNotFoundError>(py) {
+            PyImportError::new_err(SCIPY_REQUIRED_ERROR)
+        } else {
+            err
+        }
+    })
 }
 
 fn parallel_edge_fn(parallel_edge: &str) -> PyResult<ParallelEdgeFn> {
@@ -56,51 +69,43 @@ fn parallel_edge_fn(parallel_edge: &str) -> PyResult<ParallelEdgeFn> {
     }
 }
 
-fn validate_biadjacency_node_order<Ty: EdgeType>(
+fn validate_and_map_node_orders<Ty: EdgeType>(
     graph: &StablePyGraph<Ty>,
     row_order: &[usize],
     column_order: &[usize],
-) -> PyResult<()> {
-    let mut row_nodes = HashSet::new();
-    for node in row_order {
-        if !row_nodes.insert(*node) {
+) -> PyResult<(HashMap<usize, usize>, HashMap<usize, usize>)> {
+    let mut row_map = HashMap::with_capacity(row_order.len());
+    for (index, &node) in row_order.iter().enumerate() {
+        if row_map.insert(node, index).is_some() {
             return Err(PyValueError::new_err(format!(
                 "row_order contains duplicate node index {node}"
             )));
         }
     }
 
-    let mut column_nodes = HashSet::new();
-    for node in column_order {
-        if !column_nodes.insert(*node) {
+    let mut column_map = HashMap::with_capacity(column_order.len());
+    for (index, &node) in column_order.iter().enumerate() {
+        if column_map.insert(node, index).is_some() {
             return Err(PyValueError::new_err(format!(
                 "column_order contains duplicate node index {node}"
             )));
         }
-        if row_nodes.contains(node) {
+        if row_map.contains_key(&node) {
             return Err(PyValueError::new_err(format!(
                 "row_order and column_order must be disjoint; node index {node} appears in both"
             )));
         }
     }
 
-    for node in row_order.iter().chain(column_order.iter()) {
+    for &node in row_order.iter().chain(column_order.iter()) {
         // NodeIndex::new narrows usize to petgraph's index type.
-        if *node >= DefaultIx::MAX as usize || !graph.contains_node(NodeIndex::new(*node)) {
+        if node >= DefaultIx::MAX as usize || !graph.contains_node(NodeIndex::new(node)) {
             return Err(PyValueError::new_err(format!(
                 "Node index {node} is not present in the graph"
             )));
         }
     }
-    Ok(())
-}
-
-fn biadjacency_node_map(node_order: &[usize]) -> HashMap<usize, usize> {
-    node_order
-        .iter()
-        .enumerate()
-        .map(|(index, node)| (*node, index))
-        .collect()
+    Ok((row_map, column_map))
 }
 
 fn digraph_biadjacency_index(
@@ -150,6 +155,8 @@ fn build_biadjacency_triplets<'py, Ty, F>(
     py: Python<'py>,
     graph: &StablePyGraph<Ty>,
     options: &'py BiadjacencyMatrixOptions<'_>,
+    row_map: &HashMap<usize, usize>,
+    column_map: &HashMap<usize, usize>,
     edge_index: F,
 ) -> PyResult<(Vec<i64>, Vec<i64>, Vec<f64>)>
 where
@@ -157,14 +164,12 @@ where
     F: Fn(usize, usize, &HashMap<usize, usize>, &HashMap<usize, usize>) -> Option<(usize, usize)>,
 {
     let parallel_edge_fn = parallel_edge_fn(options.parallel_edge)?;
-    let row_map = biadjacency_node_map(&options.row_order);
-    let column_map = biadjacency_node_map(&options.column_order);
     let mut weights = HashMap::new();
 
     for edge in graph.edge_references() {
         let source = edge.source().index();
         let target = edge.target().index();
-        if let Some((row, column)) = edge_index(source, target, &row_map, &column_map) {
+        if let Some((row, column)) = edge_index(source, target, row_map, column_map) {
             let edge_weight = weight_callable(
                 py,
                 &options.weight_fn,
@@ -216,32 +221,20 @@ fn triplets_to_scipy_sparse<'py>(
     coo.call_method1("asformat", (format,))
 }
 
-pub(super) fn digraph_to_biadjacency_matrix<'py>(
+pub(super) fn to_biadjacency_matrix<'py, Ty: EdgeType>(
     py: Python<'py>,
-    graph: &StablePyGraph<Directed>,
+    graph: &StablePyGraph<Ty>,
     options: BiadjacencyMatrixOptions<'_>,
 ) -> PyResult<Bound<'py, PyAny>> {
-    validate_biadjacency_node_order(graph, &options.row_order, &options.column_order)?;
+    let (row_map, column_map) =
+        validate_and_map_node_orders(graph, &options.row_order, &options.column_order)?;
+    let edge_index = if Ty::is_directed() {
+        digraph_biadjacency_index
+    } else {
+        graph_biadjacency_index
+    };
     let (rows, columns, data) =
-        build_biadjacency_triplets(py, graph, &options, digraph_biadjacency_index)?;
-    triplets_to_scipy_sparse(
-        py,
-        rows,
-        columns,
-        data,
-        (options.row_order.len(), options.column_order.len()),
-        options.format,
-    )
-}
-
-pub(super) fn graph_to_biadjacency_matrix<'py>(
-    py: Python<'py>,
-    graph: &StablePyGraph<Undirected>,
-    options: BiadjacencyMatrixOptions<'_>,
-) -> PyResult<Bound<'py, PyAny>> {
-    validate_biadjacency_node_order(graph, &options.row_order, &options.column_order)?;
-    let (rows, columns, data) =
-        build_biadjacency_triplets(py, graph, &options, graph_biadjacency_index)?;
+        build_biadjacency_triplets(py, graph, &options, &row_map, &column_map, edge_index)?;
     triplets_to_scipy_sparse(
         py,
         rows,
@@ -255,7 +248,7 @@ pub(super) fn graph_to_biadjacency_matrix<'py>(
 fn scipy_sparse_to_coo_data<'py>(
     py: Python<'py>,
     matrix: &Bound<'py, PyAny>,
-) -> PyResult<SparseMatrixData> {
+) -> PyResult<SparseMatrixData<'py>> {
     let sparse = scipy_sparse_module(py)?;
     let is_sparse: bool = sparse.call_method1("issparse", (matrix,))?.extract()?;
     if !is_sparse {
@@ -265,12 +258,25 @@ fn scipy_sparse_to_coo_data<'py>(
     }
 
     let coo = matrix.call_method0("tocoo")?;
+    let ndim: usize = coo.getattr("ndim")?.extract()?;
+    if ndim != 2 {
+        return Err(PyValueError::new_err(
+            "biadjacency matrix must be 2-dimensional",
+        ));
+    }
     let shape: (usize, usize) = coo.getattr("shape")?.extract()?;
-    let rows: Vec<usize> = coo.getattr("row")?.call_method0("tolist")?.extract()?;
-    let columns: Vec<usize> = coo.getattr("col")?.call_method0("tolist")?.extract()?;
-    let data: Vec<f64> = coo.getattr("data")?.call_method0("tolist")?.extract()?;
+    let numpy = py.import("numpy")?;
+    let rows: PyReadonlyArray1<'py, i64> = numpy
+        .call_method1("ascontiguousarray", (coo.getattr("row")?, "int64"))?
+        .extract()?;
+    let columns: PyReadonlyArray1<'py, i64> = numpy
+        .call_method1("ascontiguousarray", (coo.getattr("col")?, "int64"))?
+        .extract()?;
+    let data: PyReadonlyArray1<'py, f64> = numpy
+        .call_method1("ascontiguousarray", (coo.getattr("data")?, "float64"))?
+        .extract()?;
 
-    if rows.len() != columns.len() || rows.len() != data.len() {
+    if rows.len()? != columns.len()? || rows.len()? != data.len()? {
         return Err(PyValueError::new_err(
             "scipy sparse matrix row, column, and data arrays must have the same length",
         ));
@@ -284,6 +290,9 @@ fn stable_graph_from_biadjacency_matrix<Ty: EdgeType>(
     matrix: &Bound<'_, PyAny>,
 ) -> PyResult<StablePyGraph<Ty>> {
     let (row_count, column_count, rows, columns, data) = scipy_sparse_to_coo_data(py, matrix)?;
+    let rows = rows.as_slice()?;
+    let columns = columns.as_slice()?;
+    let data = data.as_slice()?;
     // Even an empty sparse array can specify more nodes than the graph supports.
     let node_count = row_count
         .checked_add(column_count)
@@ -300,7 +309,13 @@ fn stable_graph_from_biadjacency_matrix<Ty: EdgeType>(
         out_graph.add_node(node.into_py_any(py)?);
     }
 
-    for ((row, column), weight) in rows.into_iter().zip(columns).zip(data) {
+    for ((&row, &column), &weight) in rows.iter().zip(columns).zip(data) {
+        let row = usize::try_from(row).map_err(|_| {
+            PyValueError::new_err("scipy sparse matrix contains an entry outside its shape")
+        })?;
+        let column = usize::try_from(column).map_err(|_| {
+            PyValueError::new_err("scipy sparse matrix contains an entry outside its shape")
+        })?;
         if row >= row_count || column >= column_count {
             return Err(PyValueError::new_err(
                 "scipy sparse matrix contains an entry outside its shape",

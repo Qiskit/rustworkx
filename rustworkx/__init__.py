@@ -272,6 +272,21 @@ def biadjacency_matrix(
 ):
     """Return the biadjacency matrix for a graph object as a SciPy sparse array.
 
+    ``row_order`` and ``column_order`` must contain unique, disjoint node
+    indices. For directed graphs, only edges from ``row_order`` nodes to
+    ``column_order`` nodes contribute. Edges outside the selected partitions
+    are ignored. Each edge contributes ``default_weight`` (``1.0``) by default;
+    pass ``weight_fn=float`` to preserve numeric edge weights.
+
+    For example::
+
+        import rustworkx as rx
+        from scipy import sparse
+
+        matrix = sparse.csr_array([[1.0, 0.0, 2.0], [0.0, 3.0, 0.0]])
+        graph = rx.PyGraph.from_biadjacency_matrix(matrix)
+        result = rx.biadjacency_matrix(graph, [0, 1], [2, 3, 4], weight_fn=float)
+
     :param graph: The graph used to generate the biadjacency matrix from. Can
         be either a :class:`~rustworkx.PyGraph` or :class:`~rustworkx.PyDiGraph`.
     :param list row_order: The node indices to use for the rows of the output
