@@ -158,6 +158,96 @@ class TestCentralityDiGraphDeletedNode(unittest.TestCase):
                 self.assertEqual(closeness, weighted_closeness)
 
 
+class TestNewmanWeightedClosenessCentralityDiGraph(unittest.TestCase):
+    def test_default_weight_matches_closeness_centrality(self):
+        graph = rustworkx.generators.directed_path_graph(7, bidirectional=True)
+        for wf_improved in [True, False]:
+            for parallel_threshold in [1, 200]:
+                with self.subTest(
+                    wf_improved=wf_improved,
+                    parallel_threshold=parallel_threshold,
+                ):
+                    expected = rustworkx.digraph_closeness_centrality(
+                        graph, wf_improved=wf_improved
+                    )
+                    result = rustworkx.newman_weighted_closeness_centrality(
+                        graph,
+                        wf_improved=wf_improved,
+                        parallel_threshold=parallel_threshold,
+                    )
+                    self.assertEqual(dict(expected), dict(result))
+
+    def test_weight_fn_none_uses_default_weight(self):
+        graph = rustworkx.PyDiGraph()
+        graph.add_nodes_from(range(4))
+        graph.add_edges_from([(0, 1, "a"), (1, 2, "b"), (2, 3, "c")])
+        result = rustworkx.newman_weighted_closeness_centrality(graph, default_weight=2.0)
+        expected = rustworkx.newman_weighted_closeness_centrality(graph, weight_fn=lambda _: 2.0)
+        self.assertEqual(dict(expected), dict(result))
+
+    def test_weighted_small_digraph(self):
+        graph = rustworkx.PyDiGraph()
+        graph.add_nodes_from(range(4))
+        graph.add_edges_from([(0, 1, 0.7), (1, 2, 0.2), (2, 3, 0.5)])
+        expected = {0: 0.0, 1: 0.7, 2: 0.175, 3: 0.17213114754098358}
+        for parallel_threshold in [1, 200]:
+            with self.subTest(parallel_threshold=parallel_threshold):
+                result = rustworkx.newman_weighted_closeness_centrality(
+                    graph,
+                    weight_fn=lambda weight: weight,
+                    wf_improved=False,
+                    parallel_threshold=parallel_threshold,
+                )
+                for node, value in expected.items():
+                    self.assertAlmostEqual(value, result[node])
+
+    def test_weighted_two_connected_components(self):
+        graph = rustworkx.PyDiGraph()
+        graph.add_nodes_from(range(8))
+        graph.add_edges_from(
+            [
+                (0, 1, 1.0),
+                (1, 2, 0.5),
+                (2, 3, 0.25),
+                (4, 5, 1.0),
+                (5, 6, 0.5),
+                (6, 7, 0.25),
+            ]
+        )
+        expected_not_improved = {
+            0: 0.0,
+            1: 1.0,
+            2: 0.4,
+            3: 0.17647058823529413,
+            4: 0.0,
+            5: 1.0,
+            6: 0.4,
+            7: 0.17647058823529413,
+        }
+        expected_improved = {
+            0: 0.0,
+            1: 0.14285714285714285,
+            2: 0.1142857142857143,
+            3: 0.07563025210084033,
+            4: 0.0,
+            5: 0.14285714285714285,
+            6: 0.1142857142857143,
+            7: 0.07563025210084033,
+        }
+        for wf_improved, expected in [
+            (False, expected_not_improved),
+            (True, expected_improved),
+        ]:
+            with self.subTest(wf_improved=wf_improved):
+                result = rustworkx.newman_weighted_closeness_centrality(
+                    graph,
+                    weight_fn=lambda weight: weight,
+                    wf_improved=wf_improved,
+                )
+                for node, value in expected.items():
+                    self.assertAlmostEqual(value, result[node])
+
+
 class TestEigenvectorCentrality(unittest.TestCase):
     def test_complete_graph(self):
         graph = rustworkx.generators.directed_mesh_graph(5)
