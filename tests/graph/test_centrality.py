@@ -130,6 +130,8 @@ class TestCentralityGraphDeletedNode(unittest.TestCase):
 
 
 class TestNewmanWeightedClosenessCentralityGraph(unittest.TestCase):
+    # Reference values are exact to ~1e-16; 1e-6 allows for FP ordering and
+    # architecture differences while still catching real regressions.
     def test_default_weight_matches_closeness_centrality(self):
         graph = rustworkx.generators.path_graph(7)
         for wf_improved in [True, False]:
