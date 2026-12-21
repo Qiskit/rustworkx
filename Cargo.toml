@@ -11,10 +11,7 @@ repository.workspace = true
 license.workspace = true
 
 [workspace]
-members = [
-    "rustworkx-core",
-    "rustworkx-core/fuzz"
-]
+members = ["rustworkx-core"]
 
 [workspace.package]
 version = "0.18.0"
