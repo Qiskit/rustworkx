@@ -1,0 +1,6 @@
+﻿rustworkx.graph\_biadjacency\_matrix
+====================================
+
+.. currentmodule:: rustworkx
+
+.. autofunction:: graph_biadjacency_matrix

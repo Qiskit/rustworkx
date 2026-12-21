@@ -1,0 +1,6 @@
+rustworkx.PyGraph.from\_biadjacency\_matrix
+===========================================
+
+.. currentmodule:: rustworkx
+
+.. automethod:: PyGraph.from_biadjacency_matrix

@@ -1,0 +1,6 @@
+rustworkx.PyDAG.from\_biadjacency\_matrix
+=========================================
+
+.. currentmodule:: rustworkx
+
+.. automethod:: PyDAG.from_biadjacency_matrix
