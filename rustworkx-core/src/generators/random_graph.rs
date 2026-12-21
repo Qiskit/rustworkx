@@ -20,10 +20,9 @@ use std::{cmp::min, hash::Hash};
 use ndarray::ArrayView2;
 use petgraph::data::{Build, Create};
 use petgraph::visit::{
-    Data, GraphBase, GraphProp, IntoEdgeReferences, IntoEdgesDirected, IntoNodeIdentifiers,
-    NodeCount, NodeIndexable,
+    Data, EdgeRef, GraphBase, GraphProp, IntoEdgeReferences, IntoEdgesDirected,
+    IntoNodeIdentifiers, NodeCount, NodeIndexable,
 };
-use petgraph::{Incoming, Outgoing};
 
 use rand::prelude::*;
 use rand::rngs::SysRng;
@@ -796,14 +795,8 @@ where
     }
 
     let mut repeated_nodes: Vec<G::NodeId> = graph
-        .node_identifiers()
-        .flat_map(|x| {
-            let degree = graph
-                .edges_directed(x, Outgoing)
-                .chain(graph.edges_directed(x, Incoming))
-                .count();
-            std::iter::repeat_n(x, degree)
-        })
+        .edge_references()
+        .flat_map(|e| [e.source(), e.target()])
         .collect();
     let mut source = graph.node_count();
     while source < n {
