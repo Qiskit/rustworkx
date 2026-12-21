@@ -1384,8 +1384,8 @@ def degree_centrality(graph):
     :param graph: The input graph. Can either be a
         :class:`~rustworkx.PyGraph` or :class:`~rustworkx.PyDiGraph`.
 
-    :returns: a read-only dict-like object whose keys are edges and values are the
-        degree centrality score for each node.
+    :returns: a read-only dict-like object whose keys are node indices and values
+        are the degree centrality score for each node.
     :rtype: CentralityMapping
     """
     raise TypeError(f"Invalid Input Type {type(graph)} for graph")

@@ -386,7 +386,19 @@ where
                 graph.neighbors_directed(node, dir).count() as f64,
                 node_count - 1.0,
             ),
-            (false, _) => (graph.neighbors(node).count() as f64, node_count - 1.0),
+            (false, _) => {
+                // The undirected degree counts a self-loop twice, the same as
+                // `PyGraph.degree()`. `neighbors` only yields the node itself
+                // once for a self-loop, so add it back.
+                let degree = graph.neighbors(node).fold(0usize, |degree, other| {
+                    if other == node {
+                        degree + 2
+                    } else {
+                        degree + 1
+                    }
+                });
+                (degree as f64, node_count - 1.0)
+            }
         };
         centrality[graph.to_index(node)] = degree / normalization;
     }
@@ -2343,5 +2355,47 @@ mod test_group_betweenness_centrality {
             let group_result = group_betweenness_centrality(&g, &[node], true, 200);
             assert_almost_equal!(group_result, expected.unwrap(), 1e-10);
         }
+    }
+}
+
+#[cfg(test)]
+mod test_degree_centrality {
+    use crate::centrality::degree_centrality;
+    use crate::petgraph;
+
+    #[test]
+    fn test_undirected_self_loop_counts_twice() {
+        // Same graph as the reported issue: a self-loop on node 0 plus one
+        // ordinary edge, with node 2 isolated. Node 0's degree is
+        // 2 (self-loop) + 1 = 3, normalized by n - 1 = 2.
+        let mut g = petgraph::graph::UnGraph::<(), ()>::new_undirected();
+        g.extend_with_edges([(0, 0), (0, 1)]);
+        g.add_node(());
+        let centrality = degree_centrality(&g, None);
+        assert!((centrality[0] - 1.5).abs() < 1e-10);
+        assert!((centrality[1] - 0.5).abs() < 1e-10);
+        assert!(centrality[2].abs() < 1e-10);
+    }
+
+    #[test]
+    fn test_undirected_without_self_loop() {
+        let g = petgraph::graph::UnGraph::<(), ()>::from_edges([(0, 1), (1, 2)]);
+        let centrality = degree_centrality(&g, None);
+        assert!((centrality[0] - 0.5).abs() < 1e-10);
+        assert!((centrality[1] - 1.0).abs() < 1e-10);
+        assert!((centrality[2] - 0.5).abs() < 1e-10);
+    }
+
+    #[test]
+    fn test_directed_self_loop_unchanged() {
+        // For a directed graph a self-loop already counts once towards the
+        // out-degree and once towards the in-degree, so the total degree is
+        // 2 (self-loop) + 1 = 3, normalized by n - 1 = 2 as for the graph above.
+        let mut g = petgraph::graph::DiGraph::<(), ()>::new();
+        g.extend_with_edges([(0, 0), (0, 1)]);
+        g.add_node(());
+        let centrality = degree_centrality(&g, None);
+        assert!((centrality[0] - 1.5).abs() < 1e-10);
+        assert!((centrality[1] - 0.5).abs() < 1e-10);
     }
 }

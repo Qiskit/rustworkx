@@ -310,6 +310,18 @@ class TestGraphDegreeCentrality(unittest.TestCase):
         }
         self.assertEqual(expected, dict(centrality))
 
+    def test_degree_centrality_self_loop(self):
+        graph = rustworkx.PyGraph()
+        graph.add_nodes_from(range(3))
+        graph.add_edge(0, 0, None)
+        graph.add_edge(0, 1, None)
+
+        centrality = rustworkx.degree_centrality(graph)
+        # A self-loop counts twice, consistent with PyGraph.degree().
+        expected = {0: 1.5, 1: 0.5, 2: 0.0}
+        self.assertEqual(expected, dict(centrality))
+        self.assertEqual(graph.degree(0), 3)
+
 
 class TestGroupDegreeCentralityGraph(unittest.TestCase):
     def test_path_graph(self):
