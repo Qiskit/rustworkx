@@ -67,3 +67,55 @@ class TestCycleBasis(unittest.TestCase):
         self.graph.add_edge(1, 1, None)
         res = sorted(sorted(c) for c in rustworkx.cycle_basis(self.graph, 0))
         self.assertEqual([[0, 1, 2, 3], [0, 1, 6, 7, 8], [0, 3, 4, 5], [1]], res)
+
+
+class TestMinimumCycleBasis(unittest.TestCase):
+    def test_example(self):
+        graph = rustworkx.PyGraph()
+        graph.add_nodes_from(range(6))
+        graph.add_edges_from_no_data([(0, 1), (1, 2), (2, 3), (3, 0), (0, 4), (4, 5), (5, 3)])
+        result = sorted(sorted(cycle) for cycle in rustworkx.minimum_cycle_basis(graph))
+        self.assertEqual([[0, 1, 2, 3], [0, 3, 4, 5]], result)
+
+    def test_weighted(self):
+        graph = rustworkx.PyGraph()
+        graph.add_nodes_from(range(4))
+        graph.add_edges_from([(0, 1, 1.0), (1, 2, 1.0), (2, 0, 1.0), (0, 3, 1.0), (3, 1, 1.0)])
+        result = sorted(
+            sorted(cycle)
+            for cycle in rustworkx.minimum_cycle_basis(graph, weight_fn=lambda weight: weight)
+        )
+        self.assertEqual([[0, 1, 2], [0, 1, 3]], result)
+
+    def test_default_weight(self):
+        graph = rustworkx.PyGraph()
+        graph.add_nodes_from(range(6))
+        graph.add_edges_from_no_data([(0, 1), (1, 2), (2, 3), (3, 0), (0, 4), (4, 5), (5, 3)])
+        result = sorted(sorted(cycle) for cycle in rustworkx.minimum_cycle_basis(graph))
+        weighted = sorted(
+            sorted(cycle) for cycle in rustworkx.minimum_cycle_basis(graph, default_weight=2.0)
+        )
+        self.assertEqual(result, weighted)
+
+    def test_disconnected_components(self):
+        graph = rustworkx.PyGraph()
+        graph.add_nodes_from(range(6))
+        graph.add_edges_from_no_data([(0, 1), (1, 2), (2, 0), (3, 4), (4, 5), (5, 3)])
+        result = sorted(sorted(cycle) for cycle in rustworkx.minimum_cycle_basis(graph))
+        self.assertEqual([[0, 1, 2], [3, 4, 5]], result)
+
+    def test_self_loop(self):
+        graph = rustworkx.PyGraph()
+        graph.add_nodes_from(range(2))
+        graph.add_edge(0, 0, None)
+        graph.add_edge(0, 1, None)
+        result = sorted(sorted(cycle) for cycle in rustworkx.minimum_cycle_basis(graph))
+        self.assertEqual([[0]], result)
+
+    def test_tree_has_no_cycles(self):
+        graph = rustworkx.generators.path_graph(4)
+        self.assertEqual([], rustworkx.minimum_cycle_basis(graph))
+
+    def test_invalid_types(self):
+        with self.assertRaises(TypeError):
+            rustworkx.minimum_cycle_basis(rustworkx.PyDiGraph())
