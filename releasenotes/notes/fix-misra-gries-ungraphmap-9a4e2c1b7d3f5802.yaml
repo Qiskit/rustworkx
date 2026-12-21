@@ -1,0 +1,7 @@
+---
+fixes:
+  - |
+    Fixed a panic in ``rustworkx_core::coloring::misra_gries_edge_color`` when
+    called on Petgraph's ``UnGraphMap``. Refer to
+    `#1593 <https://github.com/Qiskit/rustworkx/issues/1593>`__ for more
+    details.
