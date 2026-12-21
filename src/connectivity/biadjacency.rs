@@ -265,15 +265,27 @@ fn scipy_sparse_to_coo_data<'py>(
         ));
     }
     let shape: (usize, usize) = coo.getattr("shape")?.extract()?;
+    let data_obj = coo.getattr("data")?;
+    if data_obj
+        .getattr("dtype")?
+        .getattr("kind")?
+        .extract::<String>()?
+        == "c"
+    {
+        return Err(PyTypeError::new_err(
+            "complex biadjacency matrices are not supported",
+        ));
+    }
     let numpy = py.import("numpy")?;
+    let requirements = ["C", "A"];
     let rows: PyReadonlyArray1<'py, i64> = numpy
-        .call_method1("ascontiguousarray", (coo.getattr("row")?, "int64"))?
+        .call_method1("require", (coo.getattr("row")?, "int64", requirements))?
         .extract()?;
     let columns: PyReadonlyArray1<'py, i64> = numpy
-        .call_method1("ascontiguousarray", (coo.getattr("col")?, "int64"))?
+        .call_method1("require", (coo.getattr("col")?, "int64", requirements))?
         .extract()?;
     let data: PyReadonlyArray1<'py, f64> = numpy
-        .call_method1("ascontiguousarray", (coo.getattr("data")?, "float64"))?
+        .call_method1("require", (data_obj, "float64", requirements))?
         .extract()?;
 
     if rows.len()? != columns.len()? || rows.len()? != data.len()? {

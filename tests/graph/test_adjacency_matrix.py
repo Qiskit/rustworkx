@@ -417,6 +417,11 @@ class TestGraphBiadjacencyMatrix(unittest.TestCase):
         with self.assertRaises(TypeError):
             rustworkx.PyGraph.from_biadjacency_matrix(input_array)
 
+    def test_from_biadjacency_matrix_rejects_complex_input(self):
+        matrix = sp.coo_array([[2 + 3j]])
+        with self.assertRaises(TypeError):
+            rustworkx.PyGraph.from_biadjacency_matrix(matrix)
+
     def test_from_biadjacency_matrix_empty_dimension(self):
         graph = rustworkx.PyGraph.from_biadjacency_matrix(sp.csr_array((0, 3), dtype=np.float64))
         self.assertEqual(3, graph.num_nodes())
