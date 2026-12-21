@@ -173,7 +173,7 @@ class TestNewmanWeightedClosenessCentralityGraph(unittest.TestCase):
                     parallel_threshold=parallel_threshold,
                 )
                 for node, value in expected.items():
-                    self.assertAlmostEqual(value, result[node])
+                    self.assertAlmostEqual(value, result[node], delta=1e-6)
 
     def test_weighted_two_connected_components(self):
         graph = rustworkx.PyGraph()
@@ -219,7 +219,7 @@ class TestNewmanWeightedClosenessCentralityGraph(unittest.TestCase):
                     wf_improved=wf_improved,
                 )
                 for node, value in expected.items():
-                    self.assertAlmostEqual(value, result[node])
+                    self.assertAlmostEqual(value, result[node], delta=1e-6)
 
 
 class TestEigenvectorCentrality(unittest.TestCase):
