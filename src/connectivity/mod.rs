@@ -17,14 +17,16 @@ pub(crate) mod biadjacency;
 mod johnson_simple_cycles;
 mod subgraphs;
 
-use super::{InvalidNode, NullGraph, digraph, graph, score, weight_callable};
+use super::{CostFn, InvalidNode, NullGraph, digraph, graph, score, weight_callable};
 
 use hashbrown::{HashMap, HashSet};
 use indexmap::IndexSet;
 use petgraph::graph::{DiGraph, IndexType};
 use petgraph::stable_graph::NodeIndex;
 use petgraph::unionfind::UnionFind;
-use petgraph::visit::{EdgeRef, IntoEdgeReferences, NodeCount, NodeIndexable, Visitable};
+use petgraph::visit::{
+    EdgeIndexable, EdgeRef, IntoEdgeReferences, NodeCount, NodeIndexable, Visitable,
+};
 use petgraph::{Graph, algo};
 use pyo3::BoundObject;
 use pyo3::IntoPyObject;
@@ -33,6 +35,7 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 use rayon::prelude::*;
+use std::convert::Infallible;
 
 use ndarray::prelude::*;
 use numpy::{IntoPyArray, PyArray2};
@@ -79,6 +82,64 @@ pub fn cycle_basis(graph: &graph::PyGraph, root: Option<usize>) -> Vec<Vec<usize
         .into_iter()
         .map(|res_map| res_map.into_iter().map(|x| x.index()).collect())
         .collect()
+}
+
+/// Return a minimum weight cycle basis for a :class:`~.PyGraph`
+///
+/// A minimum weight cycle basis is a cycle basis whose cycles minimize the
+/// total weight. For an unweighted graph this is the basis with the smallest
+/// total length.
+///
+/// The returned cycles form a basis of the graph's cycle space, but the node
+/// order within each cycle is not guaranteed to follow the cycle.
+///
+/// .. note::
+///
+///     The function implicitly assumes that there are no parallel edges.
+///     It may produce incorrect/unexpected results if the input graph has
+///     parallel edges.
+///
+/// :param PyGraph graph: The graph to find the cycle basis in
+/// :param weight_fn: An optional callable that receives an edge payload and
+///     returns its weight. If not provided, ``default_weight`` is used.
+/// :param float default_weight: The weight to use when ``weight_fn`` is not
+///     provided.
+///
+/// :returns: A list of cycle lists. Each list is a list of node ids which
+///     forms a cycle (loop) in the input graph.
+/// :rtype: list
+///
+/// .. [1] Kavitha, T., Mehlhorn, K., Michail, D., & Paluch, K. E. (2009).
+///    An O(m^2 n) Algorithm for Minimum Cycle Basis of Graphs. Algorithmica,
+///    52(3), 333-349. https://doi.org/10.1007/s00453-007-9064-z
+#[pyfunction]
+#[pyo3(
+    text_signature = "(graph, /, weight_fn=None, default_weight=1.0)",
+    signature = (graph, weight_fn=None, default_weight=1.0)
+)]
+pub fn minimum_cycle_basis(
+    py: Python,
+    graph: &graph::PyGraph,
+    weight_fn: Option<Py<PyAny>>,
+    default_weight: f64,
+) -> PyResult<Vec<Vec<usize>>> {
+    let mut edge_weights = vec![default_weight; graph.graph.edge_bound()];
+    if weight_fn.is_some() {
+        let cost_fn = CostFn::try_from((weight_fn, default_weight))?;
+        for edge in graph.graph.edge_indices() {
+            edge_weights[edge.index()] =
+                cost_fn.call(py, graph.graph.edge_weight(edge).unwrap())?;
+        }
+    }
+
+    let basis = connectivity::minimum_cycle_basis(&graph.graph, |edge| {
+        Ok::<f64, Infallible>(edge_weights[edge.id().index()])
+    })
+    .unwrap();
+    Ok(basis
+        .into_iter()
+        .map(|cycle| cycle.into_iter().map(|node| node.index()).collect())
+        .collect())
 }
 
 /// Find all simple cycles of a :class:`~.PyDiGraph`
