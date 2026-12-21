@@ -648,6 +648,10 @@ struct MisraGries<G: GraphBase> {
     max_node_degree: usize,
     // Partially assigned colors (indexed by internal edge index)
     colors: Vec<Option<usize>>,
+    // Fallback map for graph types (e.g. petgraph's UnGraphMap) where
+    // adjacency iterators may return reversed edge IDs that cannot be passed
+    // directly to EdgeIndexable::to_index.
+    edge_indices_by_endpoints: Option<HashMap<(usize, usize), usize>>,
     // Performance optimization: explicitly storing edge colors used at each node
     node_used_colors: Vec<HashSet<usize>>,
 }
@@ -655,8 +659,33 @@ struct MisraGries<G: GraphBase> {
 impl<G> MisraGries<G>
 where
     G: EdgeIndexable + IntoEdges + NodeIndexable + IntoNodeIdentifiers,
+    G::EdgeId: PartialEq,
 {
     pub fn new(graph: G) -> Self {
+        let needs_endpoint_lookup = graph
+            .edge_references()
+            .find(|edge| edge.source() != edge.target())
+            .and_then(|edge| {
+                graph
+                    .edges(edge.target())
+                    .find(|e| e.target() == edge.source())
+            })
+            // A separate directed edge back to the source has its own valid ID.
+            .is_some_and(|reverse| !graph.edge_references().any(|e| e.id() == reverse.id()));
+
+        let edge_indices_by_endpoints = needs_endpoint_lookup.then(|| {
+            let mut map = HashMap::with_capacity(graph.edge_bound());
+            for edge in graph.edge_references() {
+                let u = NodeIndexable::to_index(&graph, edge.source());
+                let v = NodeIndexable::to_index(&graph, edge.target());
+                map.insert(
+                    (u.min(v), u.max(v)),
+                    EdgeIndexable::to_index(&graph, edge.id()),
+                );
+            }
+            map
+        });
+
         let colors = vec![None; graph.edge_bound()];
         let max_node_degree = graph
             .node_identifiers()
@@ -670,6 +699,7 @@ where
             graph,
             max_node_degree,
             colors,
+            edge_indices_by_endpoints,
             node_used_colors,
         }
     }
@@ -690,7 +720,8 @@ where
             self.add_node_used_color(e.target(), *c);
         }
         for (e, c) in new_colors {
-            self.colors[EdgeIndexable::to_index(&self.graph, e.id())] = Some(*c);
+            let edge_index = self.edge_index(*e);
+            self.colors[edge_index] = Some(*c);
         }
     }
 
@@ -706,9 +737,19 @@ where
         self.node_used_colors[uindex].remove(&c);
     }
 
+    fn edge_index(&self, e: G::EdgeRef) -> usize {
+        if let Some(ref edge_indices) = self.edge_indices_by_endpoints {
+            let u = NodeIndexable::to_index(&self.graph, e.source());
+            let v = NodeIndexable::to_index(&self.graph, e.target());
+            edge_indices[&(u.min(v), u.max(v))]
+        } else {
+            EdgeIndexable::to_index(&self.graph, e.id())
+        }
+    }
+
     // Gets edge color
     fn get_edge_color(&self, e: G::EdgeRef) -> Option<usize> {
-        self.colors[EdgeIndexable::to_index(&self.graph, e.id())]
+        self.colors[self.edge_index(e)]
     }
 
     // Returns colors used at node u
@@ -1725,6 +1766,51 @@ mod test_misra_gries_edge_coloring {
                 max_color + 1,
                 max_node_degree
             );
+        }
+    }
+
+    #[test]
+    fn test_digraph_opposite_edges() {
+        let graph = petgraph::graph::DiGraph::<(), ()>::from_edges([(0, 1), (1, 0)]);
+        let colors = misra_gries_edge_color(&graph);
+        assert_ne!(colors[&EdgeIndex::new(0)], colors[&EdgeIndex::new(1)]);
+    }
+
+    #[test]
+    fn test_ungraph_map_two_edge_path() {
+        let mut graph: petgraph::graphmap::UnGraphMap<&str, &str> =
+            petgraph::graphmap::UnGraphMap::new();
+        graph.add_edge("Node 1", "Node 2", "Edge 1");
+        graph.add_edge("Node 2", "Node 3", "Edge 2");
+
+        let colors = misra_gries_edge_color(&graph);
+        assert_eq!(colors.len(), 2);
+        assert_ne!(colors[&("Node 1", "Node 2")], colors[&("Node 2", "Node 3")]);
+        assert!(colors.values().all(|&color| color < 3));
+    }
+
+    #[test]
+    fn test_ungraph_map_complete_graph() {
+        let mut graph = petgraph::graphmap::UnGraphMap::<usize, ()>::new();
+        let n = 5;
+        for u in 0..n {
+            for v in (u + 1)..n {
+                graph.add_edge(v, u, ());
+            }
+        }
+
+        let colors = misra_gries_edge_color(&graph);
+        assert_eq!(colors.len(), n * (n - 1) / 2);
+        assert!(colors.values().all(|&color| color < n));
+
+        for u in 0..n {
+            let mut used = HashSet::new();
+            for v in 0..n {
+                if u != v {
+                    let color = colors[&(u.min(v), u.max(v))];
+                    assert!(used.insert(color));
+                }
+            }
         }
     }
 
