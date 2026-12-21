@@ -664,14 +664,14 @@ where
     pub fn new(graph: G) -> Self {
         let needs_endpoint_lookup = graph
             .edge_references()
-            .find(|edge| {
-                NodeIndexable::to_index(&graph, edge.source())
-                    != NodeIndexable::to_index(&graph, edge.target())
+            .find(|edge| edge.source() != edge.target())
+            .and_then(|edge| {
+                graph
+                    .edges(edge.target())
+                    .find(|e| e.target() == edge.source())
             })
-            .is_some_and(|edge| {
-                let canonical_id = edge.id();
-                !graph.edges(edge.target()).any(|e| e.id() == canonical_id)
-            });
+            // A separate directed edge back to the source has its own valid ID.
+            .is_some_and(|reverse| !graph.edge_references().any(|e| e.id() == reverse.id()));
 
         let edge_indices_by_endpoints = needs_endpoint_lookup.then(|| {
             let mut map = HashMap::with_capacity(graph.edge_bound());
@@ -1767,6 +1767,13 @@ mod test_misra_gries_edge_coloring {
                 max_node_degree
             );
         }
+    }
+
+    #[test]
+    fn test_digraph_opposite_edges() {
+        let graph = petgraph::graph::DiGraph::<(), ()>::from_edges([(0, 1), (1, 0)]);
+        let colors = misra_gries_edge_color(&graph);
+        assert_ne!(colors[&EdgeIndex::new(0)], colors[&EdgeIndex::new(1)]);
     }
 
     #[test]
