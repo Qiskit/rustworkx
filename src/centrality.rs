@@ -640,8 +640,8 @@ pub fn graph_edge_betweenness_centrality(
 ///     the graph is less than this value it will run in a single thread. The
 ///     default value is 50
 ///
-+/// :returns: a read-only dict-like object whose keys are the edge indices and values are the
-+///      betweenness score for each edge.
+/// :returns: a read-only dict-like object whose keys are the edge indices and values are the
+///      betweenness score for each edge.
 /// :rtype: EdgeCentralityMapping
 #[pyfunction(
     signature = (
