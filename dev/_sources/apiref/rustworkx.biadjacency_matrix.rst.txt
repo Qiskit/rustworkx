@@ -1,0 +1,6 @@
+﻿rustworkx.biadjacency\_matrix
+=============================
+
+.. currentmodule:: rustworkx
+
+.. autofunction:: biadjacency_matrix
