@@ -22,6 +22,7 @@ retworkx/*pyd
 *.jpg
 **/*.so
 rustworkx-core/Cargo.lock
+rustworkx-core/fuzz/Cargo.lock
 **/.DS_Store
 venv/
 .python-version

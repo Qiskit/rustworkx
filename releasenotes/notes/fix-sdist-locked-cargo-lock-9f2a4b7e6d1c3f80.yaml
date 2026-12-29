@@ -1,0 +1,8 @@
+---
+fixes:
+  - |
+    Fixed source distributions failing to build because the bundled
+    ``Cargo.lock`` no longer matched the workspace members included in the
+    sdist. The fuzz crate is now a separate workspace, so the lock file shipped
+    in the sdist is consistent, and CI verifies it with
+    ``cargo metadata --locked``.

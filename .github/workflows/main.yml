@@ -33,6 +33,12 @@ jobs:
           components: rustfmt, clippy
       - name: Test Build
         run: cargo build
+      - name: Verify sdist Cargo.lock
+        run: |
+          maturin sdist --out /tmp/sdist
+          tar -xzf /tmp/sdist/*.tar.gz -C /tmp/sdist
+          cd /tmp/sdist/rustworkx-*
+          cargo metadata --locked --format-version 1 > /dev/null
       - name: Rust Format
         run: cargo fmt --all -- --check
       - name: Clippy
