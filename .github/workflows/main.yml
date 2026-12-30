@@ -31,6 +31,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.96
         with:
           components: rustfmt, clippy
+      - name: Check lockfile is updated
+        run: cargo metadata --format-version=1 --locked >/dev/null
       - name: Test Build
         run: cargo build
       - name: Rust Format
