@@ -517,8 +517,13 @@ def has_path(
         undirected for finding existence of a path. This only works with a
         :class:`~rustworkx.PyDiGraph` input for ``graph``
 
-    :return: True if a path exists, False if not
+    After integer conversion, the source is checked first, even when both
+    endpoints are missing. With a valid source, a missing target or identical
+    endpoints return False, including when there is a self-loop.
+
+    :return: True for a path between distinct live nodes.
     :rtype: bool
+    :raises IndexError: If the source node does not exist.
     """
     raise TypeError(f"Invalid Input Type {type(graph)} for graph")
 

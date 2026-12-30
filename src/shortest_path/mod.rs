@@ -16,6 +16,7 @@ mod average_length;
 mod distance_matrix;
 mod floyd_warshall;
 mod num_shortest_path;
+mod reachability;
 
 use std::convert::TryFrom;
 
@@ -165,24 +166,22 @@ pub fn graph_all_shortest_paths(
 /// :param int source: The node index to find paths from
 /// :param int target: The index of the target node
 ///
-/// :return: True if a path exists, False if not.
+/// After integer conversion, the source is checked first, even when both
+/// endpoints are missing. With a valid source, a missing target or identical
+/// endpoints return False, including when there is a self-loop.
+///
+/// :return: True if distinct live nodes are connected by a path.
 /// :rtype: bool
-/// :raises ValueError: when an edge weight with NaN or negative value
-///     is provided.
+/// :raises IndexError: If the source node does not exist.
 #[pyfunction]
 #[pyo3(
     signature=(graph, source, target),
     text_signature = "(graph, source, target)"
 )]
-pub fn graph_has_path(
-    py: Python,
-    graph: &graph::PyGraph,
-    source: usize,
-    target: usize,
-) -> PyResult<bool> {
-    let path_mapping = graph_dijkstra_shortest_paths(py, graph, source, Some(target), None, 1.0)?;
-
-    Ok(!path_mapping.paths.is_empty())
+pub fn graph_has_path(graph: &graph::PyGraph, source: usize, target: usize) -> PyResult<bool> {
+    reachability::has_path(&graph.graph, source, target, false).ok_or_else(|| {
+        PyIndexError::new_err(format!("Node source index \"{source}\" out of graph bound"))
+    })
 }
 
 /// Find the shortest path from a node
@@ -522,26 +521,27 @@ pub fn digraph_single_source_all_shortest_paths(
 /// :param bool as_undirected: If set to true the graph will be treated as
 ///     undirected for finding a path
 ///
-/// :return: True if a path exists, False if not.
+/// After integer conversion, the source is checked first, even when both
+/// endpoints are missing. With a valid source, a missing target or identical
+/// endpoints return False, including when there is a self-loop.
+///
+/// :return: True if distinct live nodes are connected by a path.
 /// :rtype: bool
-/// :raises ValueError: when an edge weight with NaN or negative value
-///     is provided.
+/// :raises IndexError: If the source node does not exist.
 #[pyfunction]
 #[pyo3(
     signature=(graph, source, target, as_undirected=false),
     text_signature = "(graph, source, target, /, as_undirected=false)"
 )]
 pub fn digraph_has_path(
-    py: Python,
     graph: &digraph::PyDiGraph,
     source: usize,
     target: usize,
     as_undirected: bool,
 ) -> PyResult<bool> {
-    let path_mapping =
-        digraph_dijkstra_shortest_paths(py, graph, source, Some(target), None, 1.0, as_undirected)?;
-
-    Ok(!path_mapping.paths.is_empty())
+    reachability::has_path(&graph.graph, source, target, as_undirected).ok_or_else(|| {
+        PyIndexError::new_err(format!("Node source index \"{source}\" out of graph bound"))
+    })
 }
 
 /// Compute the lengths of the shortest paths for a PyGraph object using

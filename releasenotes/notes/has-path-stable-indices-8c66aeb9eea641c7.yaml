@@ -1,0 +1,12 @@
+---
+fixes:
+  - |
+    :func:`~rustworkx.has_path` now preserves the original indices when a directed
+    graph with deleted nodes is searched as undirected. This avoids wrong answers
+    and out-of-range panics. On 64-bit platforms an out-of-range source that fits
+    in a platform integer can no longer alias a smaller node. It raises IndexError.
+    Identical live endpoints still return False.
+other:
+  - |
+    Boolean reachability queries avoid constructing paths and copying a directed
+    graph for undirected traversal.
