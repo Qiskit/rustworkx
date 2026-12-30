@@ -1,0 +1,7 @@
+---
+features:
+  - |
+    Added :func:`~rustworkx.minimum_cycle_basis`, which returns a minimum
+    weight cycle basis for a :class:`~rustworkx.PyGraph`, matching the
+    behaviour of ``networkx.minimum_cycle_basis``. Optional edge weights can be
+    supplied with ``weight_fn``, with ``default_weight`` used otherwise.
