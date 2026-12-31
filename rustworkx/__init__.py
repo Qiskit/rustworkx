@@ -1523,8 +1523,8 @@ def edge_betweenness_centrality(graph, normalized=True, parallel_threshold=50):
         the graph is less than this value it will run in a single thread. The
         default value is 50
 
-    :returns: a read-only dict-like object whose keys are edges and values are the
-        betweenness score for each node.
+    :returns: a read-only dict-like object whose keys are edge indices and values are the
+        betweenness score for each edge.
     :rtype: EdgeCentralityMapping
     """
     raise TypeError(f"Invalid Input Type {type(graph)} for graph")
