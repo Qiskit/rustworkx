@@ -82,3 +82,15 @@ class TestPickleGraph(unittest.TestCase):
         self.assertEqual(g.edge_list(), gprime.edge_list())
         self.assertEqual(g.nodes(), gprime.nodes())
         self.assertDictEqual(dict(g.edge_index_map()), dict(gprime.edge_index_map()))
+
+    def test_substituted_node_pickle(self):
+        for size in (0, 1):
+            with self.subTest(replacement_size=size):
+                g = rx.generators.path_graph(5)
+                replacement = rx.generators.path_graph(size)
+                g.substitute_node_with_subgraph(3, replacement, lambda *_: 0)
+
+                gprime = pickle.loads(pickle.dumps(g))
+
+                self.assertEqual(g.node_indices(), gprime.node_indices())
+                self.assertEqual(dict(g.edge_index_map()), dict(gprime.edge_index_map()))
