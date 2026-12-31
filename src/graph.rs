@@ -1863,7 +1863,7 @@ impl PyGraph {
         }
 
         if out_map.is_empty() {
-            self.graph.remove_node(node_index);
+            self.remove_node(node)?;
             return Ok(NodeMap {
                 node_map: DictMap::new(),
             });
@@ -1928,7 +1928,7 @@ impl PyGraph {
             self._add_edge(source_out, target, weight);
         }
         // Remove original node
-        self.graph.remove_node(node_index);
+        self.remove_node(node)?;
         Ok(NodeMap { node_map: out_map })
     }
 
