@@ -41,7 +41,8 @@ use crate::iterators::NodeMap;
 use super::dot_utils::build_dot;
 use super::iterators::{EdgeIndexMap, EdgeIndices, EdgeList, NodeIndices, WeightedEdgeList};
 use super::{
-    IsNan, NoEdgeBetweenNodes, NodesRemoved, StablePyGraph, find_node_by_weight, weight_callable,
+    IsNan, NoEdgeBetweenNodes, NodesRemoved, StablePyGraph, ensure_edge_endpoints,
+    find_node_by_weight, weight_callable,
 };
 
 use crate::RxPyResult;
@@ -1006,13 +1007,8 @@ impl PyGraph {
     ) -> PyResult<()> {
         for py_obj in edge_list.try_iter()? {
             let (source, target) = py_obj?.extract::<(usize, usize)>()?;
-            let max_index = cmp::max(source, target);
-            while max_index >= self.node_count() {
-                self.graph.add_node(py.None());
-            }
-            let source_index = NodeIndex::new(source);
-            let target_index = NodeIndex::new(target);
-            self._add_edge(source_index, target_index, py.None());
+            let (source, target) = ensure_edge_endpoints(py, &mut self.graph, source, target)?;
+            self._add_edge(source, target, py.None());
         }
         Ok(())
     }
@@ -1040,13 +1036,8 @@ impl PyGraph {
     ) -> PyResult<()> {
         for py_obj in edge_list.try_iter()? {
             let (source, target, weight) = py_obj?.extract::<(usize, usize, Py<PyAny>)>()?;
-            let max_index = cmp::max(source, target);
-            while max_index >= self.node_count() {
-                self.graph.add_node(py.None());
-            }
-            let source_index = NodeIndex::new(source);
-            let target_index = NodeIndex::new(target);
-            self._add_edge(source_index, target_index, weight);
+            let (source, target) = ensure_edge_endpoints(py, &mut self.graph, source, target)?;
+            self._add_edge(source, target, weight);
         }
         Ok(())
     }

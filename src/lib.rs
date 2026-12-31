@@ -80,6 +80,7 @@ use numpy::Complex64;
 use pyo3::Python;
 use pyo3::create_exception;
 use pyo3::exceptions::PyException;
+use pyo3::exceptions::PyIndexError;
 use pyo3::exceptions::PyValueError;
 use pyo3::import_exception;
 use pyo3::prelude::*;
@@ -87,7 +88,7 @@ use pyo3::wrap_pyfunction;
 use pyo3::wrap_pymodule;
 
 use petgraph::EdgeType;
-use petgraph::graph::NodeIndex;
+use petgraph::graph::{DefaultIx, NodeIndex};
 use petgraph::prelude::*;
 use petgraph::visit::{
     Data, EdgeIndexable, GraphBase, GraphProp, IntoEdgeReferences, IntoNodeIdentifiers, NodeCount,
@@ -355,6 +356,27 @@ impl CostFn {
             }
         }
     }
+}
+
+fn ensure_edge_endpoints<Ty: EdgeType>(
+    py: Python,
+    graph: &mut StablePyGraph<Ty>,
+    source: usize,
+    target: usize,
+) -> PyResult<(NodeIndex, NodeIndex)> {
+    // Check before narrowing to petgraph's index type.
+    if source.max(target) >= DefaultIx::MAX as usize {
+        return Err(PyIndexError::new_err(
+            "Node index exceeds the graph's index range",
+        ));
+    }
+    let source = NodeIndex::new(source);
+    let target = NodeIndex::new(target);
+    // Stable indices can have holes. Adding a node may fill a different hole first.
+    while !graph.contains_node(source) || !graph.contains_node(target) {
+        graph.add_node(py.None());
+    }
+    Ok((source, target))
 }
 
 fn find_node_by_weight<Ty: EdgeType>(
