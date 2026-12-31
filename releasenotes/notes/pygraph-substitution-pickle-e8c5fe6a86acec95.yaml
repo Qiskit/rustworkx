@@ -1,0 +1,7 @@
+---
+fixes:
+  - |
+    Fixed a bug where copying or pickling a :class:`~rustworkx.PyGraph`
+    after :meth:`~rustworkx.PyGraph.substitute_node_with_subgraph` could
+    renumber nodes and drop edges. Copies and unpickled graphs now preserve
+    the original node indices and edges.
