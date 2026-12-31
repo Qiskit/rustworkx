@@ -400,6 +400,29 @@ class TestEdges(unittest.TestCase):
         self.assertEqual(3, graph.degree(2))
         self.assertEqual(2, graph.degree(3))
 
+    def test_extend_from_edge_list_after_node_removal(self):
+        graph = rustworkx.PyGraph()
+        graph.add_nodes_from(["a", "b", "c", "d"])
+        graph.remove_node(1)
+        graph.extend_from_edge_list([(0, 1)])
+        self.assertEqual(["a", None, "c", "d"], graph.nodes())
+        self.assertEqual([(0, 1)], graph.edge_list())
+
+    def test_extend_from_weighted_edge_list_after_node_removal(self):
+        graph = rustworkx.PyGraph()
+        graph.add_nodes_from(["a", "b", "c", "d"])
+        graph.remove_node(1)
+        graph.extend_from_weighted_edge_list([(0, 3, "edge")])
+        self.assertEqual([0, 2, 3], graph.node_indices())
+        self.assertEqual([(0, 3, "edge")], graph.weighted_edge_list())
+
+    def test_extend_from_edge_list_index_out_of_range(self):
+        graph = rustworkx.PyGraph()
+        graph.add_nodes_from(["a", "b"])
+        with self.assertRaises((IndexError, OverflowError)):
+            graph.extend_from_edge_list([(2**32, 1)])
+        self.assertEqual([], graph.edge_list())
+
     def test_extend_from_edge_gen(self):
         graph = rustworkx.PyGraph()
         edge_list = [(0, 1), (1, 2), (0, 2), (2, 3), (0, 3)]
